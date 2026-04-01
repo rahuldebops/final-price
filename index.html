@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Final Price – Calculate Product Order Prices Across Sites</title>
+<meta name="description" content="Final Price helps you calculate the actual final price of each product across multiple orders on sites like Bigbasket, JioMart and more – with handling charges and discounts distributed proportionally.">
+<meta name="keywords" content="Final Price, order price calculator, product final price, online shopping price India, Bigbasket price, JioMart price, handling charge distributor, discount calculator">
+<meta name="author" content="Final Price">
+<meta name="robots" content="index, follow">
+<meta property="og:title" content="Final Price – Calculate Product Order Prices Across Sites">
+<meta property="og:description" content="Calculate the final price of each product across multiple orders on various shopping sites. Handling charges and discounts distributed proportionally.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏷️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+<style>
+/* ── TOKENS ── */
+:root {
+  --bg:#f5f6fa;--surface:#fff;--surface2:#f9fafc;--surface3:#f0f2f8;
+  --border:#e4e8f2;--border-dark:#d0d6e8;
+  --accent:#3b5bdb;--accent-light:#eef1fd;--accent-mid:#c5cefc;
+  --green:#0ca678;--green-light:#e6f8f2;--green-border:#a3e8d0;
+  --red:#e03131;--red-light:#fff0f0;--red-border:#f5b0b0;
+  --amber:#d9730d;--amber-light:#fff4e6;--amber-border:#f5d0a0;
+  --text:#1a1e2e;--text-mid:#4a5272;--text-muted:#8891b4;--text-dim:#b4bbd6;
+  --shadow-sm:0 1px 3px rgba(30,40,90,.06),0 1px 2px rgba(30,40,90,.04);
+  --shadow:0 4px 16px rgba(30,40,90,.08),0 1px 4px rgba(30,40,90,.04);
+  --shadow-lg:0 8px 32px rgba(30,40,90,.14);
+  --radius:12px;--radius-sm:7px;
+  --mono:'JetBrains Mono',monospace;--sans:'Plus Jakarta Sans',sans-serif;
+  --topbar-h:52px;
+}
+[data-theme="dark"] {
+  --bg:#0f1117;--surface:#181c27;--surface2:#1e2333;--surface3:#242a3d;
+  --border:#2a3050;--border-dark:#3a4468;
+  --accent:#5b7cf7;--accent-light:#1a2352;--accent-mid:#2a3a7a;
+  --green:#2dd68c;--green-light:#0d2b22;--green-border:#1a5a40;
+  --red:#f75a5a;--red-light:#2a0d0d;--red-border:#6a2020;
+  --amber:#f7b94f;--amber-light:#2a1a08;--amber-border:#6a4010;
+  --text:#e8ecf8;--text-mid:#9aa8cc;--text-muted:#6070a0;--text-dim:#3a4468;
+  --shadow-sm:0 1px 4px rgba(0,0,0,.3);--shadow:0 4px 16px rgba(0,0,0,.4);
+  --shadow-lg:0 8px 32px rgba(0,0,0,.6);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;transition:background .2s,color .2s;overflow-x:hidden;}
+
+/* ── TOPBAR ── */
+.topbar{
+  background:var(--surface);border-bottom:1px solid var(--border);
+  padding:0 16px 0 0;height:var(--topbar-h);
+  display:flex;align-items:center;
+  position:sticky;top:0;z-index:300;box-shadow:var(--shadow-sm);
+  gap:0;
+}
+.alloc-panel-toggle{
+  display:flex;align-items:center;gap:8px;
+  height:100%;padding:0 16px;
+  background:none;border:none;border-right:1px solid var(--border);
+  cursor:pointer;font-family:var(--sans);font-size:12px;font-weight:700;
+  color:var(--text-mid);transition:background .15s,color .15s;
+  white-space:nowrap;min-width:0;flex-shrink:0;
+}
+.alloc-panel-toggle:hover{background:var(--surface2);color:var(--accent);}
+.alloc-panel-toggle .toggle-icon{font-size:16px;transition:transform .2s;}
+.alloc-panel-toggle.open .toggle-icon{transform:rotate(90deg);}
+.alloc-count-badge{background:var(--accent-light);color:var(--accent);border-radius:20px;padding:1px 7px;font-size:10px;font-weight:700;font-family:var(--mono);}
+
+.brand{display:flex;align-items:center;gap:8px;padding:0 14px;}
+.brand-icon{width:26px;height:26px;background:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;flex-shrink:0;}
+.brand-name{font-size:13px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;}
+.brand-name span{color:var(--accent);}
+
+.topbar-mid{flex:1;min-width:0;padding:0 8px;display:flex;align-items:center;gap:6px;}
+.active-alloc-name{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;}
+.active-alloc-hint{font-size:11px;color:var(--text-muted);white-space:nowrap;}
+
+.topbar-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.live-pill{display:flex;align-items:center;gap:5px;background:var(--green-light);border:1px solid var(--green-border);border-radius:20px;padding:3px 10px;font-size:10px;font-weight:700;color:var(--green);font-family:var(--mono);letter-spacing:.05em;}
+.live-pill::before{content:'';width:5px;height:5px;background:var(--green);border-radius:50%;animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.icon-btn{background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .15s;flex-shrink:0;}
+.icon-btn:hover{border-color:var(--accent);background:var(--accent-light);}
+
+/* ── ALLOCATION PANEL (left drawer) ── */
+.alloc-panel-overlay{
+  position:fixed;inset:0;z-index:250;
+  background:rgba(0,0,0,.3);
+  opacity:0;pointer-events:none;
+  transition:opacity .2s;
+}
+.alloc-panel-overlay.open{opacity:1;pointer-events:all;}
+
+.alloc-panel{
+  position:fixed;top:var(--topbar-h);left:0;bottom:0;
+  width:300px;z-index:260;
+  background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  transform:translateX(-100%);transition:transform .22s cubic-bezier(.16,1,.3,1);
+  box-shadow:var(--shadow-lg);
+}
+.alloc-panel.open{transform:translateX(0);}
+
+.panel-head{
+  padding:14px 14px 10px;
+  border-bottom:1px solid var(--border);
+  background:var(--surface2);
+  display:flex;flex-direction:column;gap:8px;
+  flex-shrink:0;
+}
+.panel-head-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.panel-title{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);}
+.panel-new-btn{
+  display:flex;align-items:center;gap:5px;
+  background:var(--accent);color:#fff;border:none;border-radius:var(--radius-sm);
+  padding:6px 11px;font-family:var(--sans);font-size:11px;font-weight:700;
+  cursor:pointer;transition:filter .15s;white-space:nowrap;flex-shrink:0;
+}
+.panel-new-btn:hover{filter:brightness(1.1);}
+
+.panel-search-wrap{position:relative;}
+.panel-search{
+  width:100%;background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--radius-sm);color:var(--text);
+  font-family:var(--sans);font-size:12px;padding:7px 10px 7px 30px;
+  outline:none;transition:border-color .15s;
+}
+.panel-search:focus{border-color:var(--accent);}
+.panel-search-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--text-dim);pointer-events:none;}
+
+.panel-list{flex:1;overflow-y:auto;padding:6px 8px;}
+.panel-list::-webkit-scrollbar{width:4px;}
+.panel-list::-webkit-scrollbar-thumb{background:var(--border-dark);border-radius:4px;}
+
+.alloc-item{
+  display:flex;align-items:center;gap:0;
+  border-radius:var(--radius-sm);margin-bottom:2px;
+  border:1.5px solid transparent;
+  transition:background .12s,border-color .12s;
+  cursor:pointer;
+  overflow:hidden;
+}
+.alloc-item:hover{background:var(--surface2);}
+.alloc-item.active{background:var(--accent-light);border-color:var(--accent-mid);}
+
+.alloc-item-body{
+  flex:1;min-width:0;padding:9px 10px;
+  display:flex;flex-direction:column;gap:2px;
+}
+.alloc-item-name{
+  font-size:12px;font-weight:700;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.alloc-item.active .alloc-item-name{color:var(--accent);}
+.alloc-item-meta{font-size:10px;color:var(--text-muted);font-family:var(--mono);}
+
+.alloc-item-actions{display:flex;align-items:center;gap:2px;padding:0 6px;opacity:0;transition:opacity .12s;}
+.alloc-item:hover .alloc-item-actions,.alloc-item.active .alloc-item-actions{opacity:1;}
+.ai-btn{
+  background:none;border:1.5px solid transparent;border-radius:5px;
+  width:24px;height:24px;display:flex;align-items:center;justify-content:center;
+  font-size:12px;cursor:pointer;color:var(--text-dim);transition:all .12s;
+}
+.ai-btn:hover{background:var(--surface3);color:var(--text-mid);border-color:var(--border);}
+.ai-btn.del:hover{background:var(--red-light);color:var(--red);border-color:var(--red-border);}
+
+.panel-empty{padding:30px 16px;text-align:center;color:var(--text-dim);font-size:11px;font-family:var(--mono);}
+.panel-empty-icon{font-size:24px;margin-bottom:8px;}
+
+.panel-footer{padding:10px 12px;border-top:1px solid var(--border);background:var(--surface2);font-size:10px;color:var(--text-dim);font-family:var(--mono);flex-shrink:0;}
+
+/* ── MAIN LAYOUT ── */
+.app-layout{display:grid;grid-template-columns:288px 1fr;min-height:calc(100vh - var(--topbar-h));}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  background:var(--surface);border-right:1px solid var(--border);
+  padding:20px 16px;display:flex;flex-direction:column;gap:16px;
+  position:sticky;top:var(--topbar-h);
+  height:calc(100vh - var(--topbar-h));overflow-y:auto;
+}
+.s-title{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:7px;}
+.param-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;}
+.param-row{padding:12px 14px;border-bottom:1px solid var(--border);}
+.param-row:last-child{border-bottom:none;}
+.param-label{font-size:11px;font-weight:600;color:var(--text-mid);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;}
+.badge{font-size:9px;font-family:var(--mono);border-radius:4px;padding:1px 6px;font-weight:600;}
+.badge-blue{background:var(--accent-light);color:var(--accent);}
+.badge-green{background:var(--green-light);color:var(--green);}
+.pfx-wrap{position:relative;}
+.pfx-wrap .pfx{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:12px;color:var(--text-muted);pointer-events:none;}
+.inp{width:100%;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:var(--mono);font-size:14px;font-weight:500;padding:8px 10px 8px 22px;outline:none;transition:border-color .15s,box-shadow .15s;-moz-appearance:textfield;}
+.inp::-webkit-outer-spin-button,.inp::-webkit-inner-spin-button{-webkit-appearance:none;}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,124,247,.12);}
+.param-hint{font-size:10px;color:var(--text-dim);margin-top:4px;font-family:var(--mono);}
+
+.sum-stack{display:flex;flex-direction:column;gap:6px;}
+.sum-row{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;}
+.sum-row.green-card{background:var(--green-light);border-color:var(--green-border);}
+.sum-lbl{font-size:11px;font-weight:600;color:var(--text-mid);}
+.sum-lbl.g{color:var(--green);}
+.sum-val{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--text);}
+.sum-val.g{color:var(--green);font-weight:700;font-size:15px;}
+.sum-val.r{color:var(--red);}
+
+.formula-box{background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px 13px;}
+.f-ttl{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:7px;}
+.f-line{font-family:var(--mono);font-size:10px;color:var(--text-mid);line-height:1.9;}
+.f-line .hi{color:var(--accent);}
+.f-note{font-family:var(--mono);font-size:9px;color:var(--amber);margin-top:5px;}
+
+/* ── MAIN AREA ── */
+.main{padding:20px 24px;display:flex;flex-direction:column;gap:16px;}
+.main-hdr{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.main-ttl{font-size:16px;font-weight:800;letter-spacing:-.02em;}
+.main-sub{font-size:11px;color:var(--text-muted);margin-top:2px;}
+.hdr-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.btn{display:inline-flex;align-items:center;gap:5px;border:none;cursor:pointer;font-family:var(--sans);font-size:12px;font-weight:700;border-radius:var(--radius-sm);padding:7px 12px;transition:all .15s;line-height:1;white-space:nowrap;}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(59,91,219,.22);}
+.btn-primary:hover{filter:brightness(1.1);}
+.btn-ghost{background:var(--surface);color:var(--text-mid);border:1.5px solid var(--border);}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent);}
+.btn-danger{background:var(--red-light);color:var(--red);border:1.5px solid var(--red-border);}
+.btn-danger:hover{background:var(--red);color:#fff;}
+.btn-green{background:var(--green-light);color:var(--green);border:1.5px solid var(--green-border);}
+.btn-green:hover{background:var(--green);color:#fff;}
+
+.val-box{background:var(--red-light);border:1.5px solid var(--red-border);border-radius:var(--radius-sm);padding:9px 13px;font-size:11px;color:var(--red);font-family:var(--mono);display:none;align-items:flex-start;gap:7px;}
+.val-box.on{display:flex;}
+.val-box::before{content:'⚠';font-size:12px;flex-shrink:0;}
+
+.tcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);overflow:hidden;}
+.tcard-hdr{display:flex;align-items:center;justify-content:space-between;padding:11px 15px;border-bottom:1px solid var(--border);background:var(--surface2);}
+.tcard-ttl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mid);display:flex;align-items:center;gap:7px;}
+.cnt-badge{background:var(--accent-light);color:var(--accent);border-radius:20px;padding:2px 8px;font-size:11px;font-weight:700;font-family:var(--mono);}
+
+.tbl-scroll{overflow-x:auto;}
+.ptbl{width:100%;border-collapse:collapse;min-width:740px;}
+.ptbl thead tr{background:var(--surface2);border-bottom:1.5px solid var(--border);}
+.ptbl thead th{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);padding:8px 11px;text-align:left;white-space:nowrap;}
+.ptbl thead th.r{text-align:right;}
+.ptbl tbody tr{border-bottom:1px solid var(--border);transition:background .1s;}
+.ptbl tbody tr:last-child{border-bottom:none;}
+.ptbl tbody tr:hover{background:var(--surface2);}
+.ptbl tbody tr.anchor-row td{background:var(--amber-light);}
+.ptbl td{padding:6px 7px;vertical-align:middle;}
+.ptbl td.idx{width:34px;text-align:center;font-family:var(--mono);font-size:11px;color:var(--text-dim);padding-left:11px;}
+.ptbl td.del{width:32px;text-align:center;}
+.ptbl tfoot tr{border-top:2px solid var(--border-dark);background:var(--surface2);}
+.ptbl tfoot td{padding:9px 11px;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--text);text-align:right;}
+.ptbl tfoot td:first-child{text-align:center;}
+.ptbl tfoot td:nth-child(2){text-align:left;font-family:var(--sans);font-size:12px;font-weight:800;}
+.ptbl tfoot td.neg{color:var(--red);}
+.ptbl tfoot td.fin{color:var(--accent);}
+.ptbl tfoot td.dim{color:var(--text-dim);}
+
+.name-inp{background:transparent;border:1.5px solid transparent;border-radius:var(--radius-sm);color:var(--text);font-family:var(--sans);font-size:13px;font-weight:600;padding:6px 8px;width:100%;outline:none;min-width:120px;transition:border-color .15s,background .15s;}
+.name-inp:focus{background:var(--surface2);border-color:var(--border-dark);}
+.name-inp::placeholder{color:var(--text-dim);font-weight:400;}
+.cinp-wrap{position:relative;}
+.cinp-wrap .cs{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:11px;color:var(--text-muted);pointer-events:none;}
+.cinp{background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:var(--mono);font-size:13px;font-weight:500;padding:6px 8px 6px 19px;width:100%;min-width:108px;outline:none;text-align:right;transition:border-color .15s,box-shadow .15s;-moz-appearance:textfield;}
+.cinp::-webkit-outer-spin-button,.cinp::-webkit-inner-spin-button{-webkit-appearance:none;}
+.cinp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,124,247,.1);background:var(--surface);}
+.cinp.err{border-color:var(--red);box-shadow:0 0 0 3px rgba(247,90,90,.08);}
+.eff-cell{font-family:var(--mono);font-size:12px;font-weight:500;text-align:right;padding-right:13px;color:var(--text-mid);white-space:nowrap;}
+.eff-cell.neg{color:var(--red);}
+.fp-cell{font-family:var(--mono);font-size:12px;font-weight:600;text-align:right;padding-right:13px;color:var(--text-mid);white-space:nowrap;}
+.fp-cell.fin{color:var(--accent);}
+.fp-cell.neg{color:var(--red);}
+.anchor-chip{display:inline-block;font-size:9px;font-family:var(--mono);background:var(--amber-light);border:1px solid var(--amber-border);color:var(--amber);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle;text-transform:uppercase;font-weight:600;letter-spacing:.03em;}
+.del-btn{background:none;border:1.5px solid transparent;border-radius:var(--radius-sm);color:var(--text-dim);cursor:pointer;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;transition:all .15s;margin:0 auto;}
+.del-btn:hover{color:var(--red);border-color:var(--red-border);background:var(--red-light);}
+.add-bar{padding:8px 11px;border-top:1px dashed var(--border-dark);background:var(--surface2);}
+.add-btn{background:none;border:1.5px dashed var(--border-dark);border-radius:var(--radius-sm);color:var(--text-muted);cursor:pointer;padding:6px 12px;font-family:var(--sans);font-size:11px;font-weight:700;transition:all .15s;display:flex;align-items:center;gap:4px;}
+.add-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-light);}
+.add-btn::before{content:'+';font-size:14px;line-height:1;}
+.ptbl-footer-bar{padding:7px 14px;border-top:1px solid var(--border);background:var(--surface2);font-size:10px;color:var(--text-dim);font-family:var(--mono);min-height:30px;display:flex;align-items:center;gap:5px;}
+.ptbl-footer-bar::before{content:'ℹ';color:var(--accent);font-size:11px;flex-shrink:0;}
+.empty{padding:50px 20px;text-align:center;color:var(--text-dim);font-size:12px;font-family:var(--mono);}
+.empty div:first-child{font-size:30px;margin-bottom:9px;}
+
+/* ── AUTOSAVE INDICATOR ── */
+.autosave-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--green);
+  display:inline-block;margin-right:4px;flex-shrink:0;
+  transition:background .3s;
+}
+.autosave-dot.saving{background:var(--amber);animation:pulse .6s infinite;}
+.autosave-label{font-size:10px;color:var(--text-muted);font-family:var(--mono);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── MODALS (custom — no native confirm()) ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:500;display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px);}
+.modal-overlay.on{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;width:380px;max-width:92vw;box-shadow:var(--shadow-lg);}
+.modal-title{font-size:15px;font-weight:800;margin-bottom:6px;}
+.modal-body{font-size:13px;color:var(--text-mid);margin-bottom:20px;line-height:1.6;}
+.modal-inp{width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:var(--sans);font-size:14px;font-weight:600;padding:10px 13px;outline:none;transition:border-color .15s,box-shadow .15s;margin-bottom:6px;}
+.modal-inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,124,247,.12);}
+.modal-err{font-size:11px;color:var(--red);font-family:var(--mono);margin-bottom:12px;display:none;}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;}
+
+/* ── TOAST ── */
+.toast-wrap{position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none;}
+.toast{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 16px;font-size:12px;font-weight:600;font-family:var(--sans);box-shadow:var(--shadow);display:flex;align-items:center;gap:8px;pointer-events:all;animation:slideIn .2s ease;max-width:320px;}
+.toast.success{border-color:var(--green-border);color:var(--green);background:var(--green-light);}
+.toast.error{border-color:var(--red-border);color:var(--red);background:var(--red-light);}
+.toast.info{border-color:var(--accent-mid);color:var(--accent);background:var(--accent-light);}
+@keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* ── RENAME INPUT in panel ── */
+.alloc-rename-inp{
+  background:var(--accent-light);border:1.5px solid var(--accent-mid);
+  border-radius:4px;color:var(--accent);font-family:var(--sans);
+  font-size:12px;font-weight:700;padding:2px 6px;
+  outline:none;width:100%;
+}
+
+@media(max-width:860px){
+  .app-layout{grid-template-columns:1fr;}
+  .sidebar{position:static;height:auto;border-right:none;border-bottom:1px solid var(--border);}
+  .alloc-panel{width:85vw;}
+}
+@media(max-width:560px){
+  .main{padding:12px;}
+  .hdr-actions .btn{padding:6px 9px;font-size:11px;}
+  .active-alloc-hint{display:none;}
+}
+</style>
+</head>
+<body>
+
+<!-- ── TOPBAR ── -->
+<header class="topbar">
+  <!-- Allocation panel toggle (left) -->
+  <button class="alloc-panel-toggle" id="panel-toggle-btn" onclick="toggleAllocPanel()" title="All Orders">
+    <span class="toggle-icon">☰</span>
+    <span>Orders</span>
+    <span class="alloc-count-badge" id="alloc-count-badge">0</span>
+  </button>
+
+  <div class="brand">
+    <div class="brand-icon">⚖</div>
+    <div class="brand-name">Final <span>Price</span></div>
+  </div>
+
+  <div class="topbar-mid">
+    <span class="active-alloc-name" id="topbar-alloc-name">—</span>
+    <span class="active-alloc-hint" id="topbar-alloc-hint"></span>
+  </div>
+
+  <div class="topbar-right">
+    <span class="autosave-dot" id="autosave-dot"></span>
+    <span class="autosave-label" id="autosave-label">Saved</span>
+    <div class="live-pill">LIVE</div>
+    <button class="icon-btn" id="dark-btn" title="Toggle dark mode" onclick="toggleDark()">🌙</button>
+  </div>
+</header>
+
+<!-- ── ALLOCATION PANEL OVERLAY ── -->
+<div class="alloc-panel-overlay" id="panel-overlay" onclick="closeAllocPanel()"></div>
+
+<!-- ── ALLOCATION PANEL (left drawer) ── -->
+<div class="alloc-panel" id="alloc-panel">
+  <div class="panel-head">
+    <div class="panel-head-row">
+      <span class="panel-title">All Orders</span>
+      <button class="panel-new-btn" onclick="newAllocationPrompt()">＋ New</button>
+    </div>
+    <div class="panel-search-wrap">
+      <span class="panel-search-icon">🔍</span>
+      <input class="panel-search" id="panel-search" type="text" placeholder="Search orders…" oninput="renderAllocList()">
+    </div>
+  </div>
+  <div class="panel-list" id="panel-list"></div>
+  <div class="panel-footer" id="panel-footer"></div>
+</div>
+
+<!-- ── MAIN LAYOUT ── -->
+<div class="app-layout">
+  <aside class="sidebar">
+    <div>
+      <div class="s-title">Global Parameters</div>
+      <div class="param-card">
+        <div class="param-row">
+          <div class="param-label">Global Charges <span class="badge badge-blue">+ added</span></div>
+          <div class="pfx-wrap"><span class="pfx">₹</span>
+            <input class="inp" type="number" id="g-handling" min="0" step="0.01" value="0" placeholder="0.00" oninput="onGlobalChange()">
+          </div>
+          <div class="param-hint">Added to effective subtotal</div>
+        </div>
+        <div class="param-row">
+          <div class="param-label">Global Discount <span class="badge badge-green">− deducted</span></div>
+          <div class="pfx-wrap"><span class="pfx">₹</span>
+            <input class="inp" type="number" id="g-discount" min="0" step="0.01" value="0" placeholder="0.00" oninput="onGlobalChange()">
+          </div>
+          <div class="param-hint">Deducted from subtotal + charges</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="s-title">Summary</div>
+      <div class="sum-stack">
+        <div class="sum-row"><div class="sum-lbl">Products</div><div class="sum-val" id="s-count">0</div></div>
+        <div class="sum-row"><div class="sum-lbl">Effective Subtotal</div><div class="sum-val" id="s-sub">₹0.00</div></div>
+        <div class="sum-row"><div class="sum-lbl">Global Charges</div><div class="sum-val" id="s-hdl">₹0.00</div></div>
+        <div class="sum-row"><div class="sum-lbl">Global Discount</div><div class="sum-val r" id="s-gd">₹0.00</div></div>
+        <div class="sum-row green-card"><div class="sum-lbl g">Final Payable</div><div class="sum-val g" id="s-tot">₹0.00</div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="s-title">Formula Reference</div>
+      <div class="formula-box">
+        <div class="f-ttl">Distribution Logic</div>
+        <div class="f-line">eff[i] = price[i] <span class="hi">−</span> disc[i]</div>
+        <div class="f-line">x = <span class="hi">Σ</span> eff[i]</div>
+        <div class="f-line">total = x <span class="hi">+</span> charges <span class="hi">−</span> g_disc</div>
+        <div class="f-line">mult = total <span class="hi">/</span> x</div>
+        <div class="f-line">final[i] = eff[i] <span class="hi">×</span> mult</div>
+        <div class="f-note">★ last product absorbs rounding delta</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="main-hdr">
+      <div>
+        <div class="main-ttl" id="main-ttl">Order</div>
+        <div class="main-sub">Charges and discounts distribute proportionally</div>
+      </div>
+      <div class="hdr-actions">
+        <button class="btn btn-ghost" onclick="exportJSON()" title="Export order as JSON">⬇ JSON</button>
+        <button class="btn btn-ghost" onclick="triggerImportJSON()" title="Import order from JSON">⬆ Import</button>
+        <button class="btn btn-green" onclick="exportExcel()" title="Export as Excel report">📊 Excel</button>
+        <button class="btn btn-ghost" onclick="clearProductsPrompt()">Clear All Products</button>
+        <button class="btn btn-primary" onclick="addProduct()">+ Add Product</button>
+        <button class="btn btn-danger" onclick="deleteAllocationPrompt()">Delete Order</button>
+      </div>
+      <input type="file" id="json-file-inp" accept=".json" style="display:none" onchange="handleImportJSON(event)">
+    </div>
+
+    <div class="val-box" id="val-box"></div>
+
+    <div class="tcard">
+      <div class="tcard-hdr">
+        <div class="tcard-ttl">Products <span class="cnt-badge" id="cnt">0</span></div>
+      </div>
+      <div class="tbl-scroll">
+        <table class="ptbl">
+          <thead>
+            <tr>
+              <th style="width:34px">#</th>
+              <th>Product Name</th>
+              <th class="r">Base Price (₹)</th>
+              <th class="r">Product Discount (₹)</th>
+              <th class="r">Effective Price</th>
+              <th class="r">Final Price</th>
+              <th style="width:32px"></th>
+            </tr>
+          </thead>
+          <tbody id="ptbl-body"></tbody>
+          <tfoot id="ptbl-foot"></tfoot>
+        </table>
+      </div>
+      <div class="add-bar">
+        <button class="add-btn" onclick="addProduct()">Add Product</button>
+      </div>
+      <div class="ptbl-footer-bar" id="ptbl-footer-bar"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ── MODAL: New / Rename Allocation ── -->
+<div class="modal-overlay" id="modal-alloc">
+  <div class="modal">
+    <div class="modal-title" id="modal-alloc-title">New Allocation</div>
+    <div class="modal-body" id="modal-alloc-body">Give this allocation a name (e.g. Bigbasket, JioMart)</div>
+    <input class="modal-inp" id="modal-alloc-inp" type="text" maxlength="40"
+      oninput="clearModalErr('modal-alloc-err')"
+      onkeydown="if(event.key==='Enter')confirmAllocModal();if(event.key==='Escape')closeModal('modal-alloc')">
+    <div class="modal-err" id="modal-alloc-err"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-alloc')">Cancel</button>
+      <button class="btn btn-primary" id="modal-alloc-confirm" onclick="confirmAllocModal()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: Confirm Delete ── -->
+<div class="modal-overlay" id="modal-confirm">
+  <div class="modal">
+    <div class="modal-title" id="modal-confirm-title">Confirm</div>
+    <div class="modal-body" id="modal-confirm-body"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-confirm')">Cancel</button>
+      <button class="btn btn-danger" id="modal-confirm-ok" onclick="runPendingConfirm()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+/* ════════════════════════════════════════════════════════
+   STATE
+════════════════════════════════════════════════════════ */
+const STORE_KEY = 'cost_allocator_v3';
+let state = { dark:false, activeId:null, nextAllocId:1, nextProdId:1, allocations:[] };
+let _pendingConfirm = null;   // stores callback for custom confirm modal
+let _modalAllocMode = 'new';  // 'new' | 'rename'
+let _modalAllocId   = null;
+let _saveTimer      = null;
+
+/* ════════════════════════════════════════════════════════
+   PERSISTENCE — auto-save with debounce
+════════════════════════════════════════════════════════ */
+function save(immediate) {
+  setAutosaveStatus('saving');
+  clearTimeout(_saveTimer);
+  const delay = immediate ? 0 : 600;
+  _saveTimer = setTimeout(() => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e) {}
+    setAutosaveStatus('saved');
+  }, delay);
+}
+
+function setAutosaveStatus(s) {
+  const dot = document.getElementById('autosave-dot');
+  const lbl = document.getElementById('autosave-label');
+  if (!dot) return;
+  dot.className = 'autosave-dot' + (s === 'saving' ? ' saving' : '');
+  lbl.textContent = s === 'saving' ? 'Saving…' : 'Saved';
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) { const p = JSON.parse(raw); state = { ...state, ...p }; if (!Array.isArray(state.allocations)) state.allocations = []; }
+  } catch(e) {}
+}
+
+/* ════════════════════════════════════════════════════════
+   THEME
+════════════════════════════════════════════════════════ */
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', state.dark ? 'dark' : 'light');
+  document.getElementById('dark-btn').textContent = state.dark ? '☀️' : '🌙';
+}
+function toggleDark() { state.dark = !state.dark; applyTheme(); save(true); }
+
+/* ════════════════════════════════════════════════════════
+   TOAST
+════════════════════════════════════════════════════════ */
+function showToast(msg, type='info') {
+  const wrap = document.getElementById('toast-wrap');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300); }, 2800);
+}
+
+/* ════════════════════════════════════════════════════════
+   MODAL HELPERS
+════════════════════════════════════════════════════════ */
+function closeModal(id) { document.getElementById(id).classList.remove('on'); }
+function clearModalErr(id) { const e=document.getElementById(id); e.textContent=''; e.style.display='none'; }
+
+// Generic confirm modal (replaces native confirm())
+function customConfirm(title, body, confirmLabel, confirmClass, callback) {
+  document.getElementById('modal-confirm-title').textContent = title;
+  document.getElementById('modal-confirm-body').textContent = body;
+  const btn = document.getElementById('modal-confirm-ok');
+  btn.textContent = confirmLabel;
+  btn.className = `btn ${confirmClass}`;
+  _pendingConfirm = callback;
+  document.getElementById('modal-confirm').classList.add('on');
+}
+function runPendingConfirm() {
+  closeModal('modal-confirm');
+  if (_pendingConfirm) { _pendingConfirm(); _pendingConfirm = null; }
+}
+
+document.getElementById('modal-alloc').addEventListener('click', e=>{ if(e.target===e.currentTarget) closeModal('modal-alloc'); });
+document.getElementById('modal-confirm').addEventListener('click', e=>{ if(e.target===e.currentTarget) closeModal('modal-confirm'); });
+
+/* ════════════════════════════════════════════════════════
+   ALLOCATION PANEL
+════════════════════════════════════════════════════════ */
+let _panelOpen = false;
+
+function toggleAllocPanel() {
+  _panelOpen ? closeAllocPanel() : openAllocPanel();
+}
+function openAllocPanel() {
+  _panelOpen = true;
+  document.getElementById('alloc-panel').classList.add('open');
+  document.getElementById('panel-overlay').classList.add('open');
+  document.getElementById('panel-toggle-btn').classList.add('open');
+  document.getElementById('panel-search').focus();
+}
+function closeAllocPanel() {
+  _panelOpen = false;
+  document.getElementById('alloc-panel').classList.remove('open');
+  document.getElementById('panel-overlay').classList.remove('open');
+  document.getElementById('panel-toggle-btn').classList.remove('open');
+}
+
+function renderAllocList() {
+  const query = (document.getElementById('panel-search').value || '').toLowerCase().trim();
+  const list = document.getElementById('panel-list');
+  const filtered = query
+    ? state.allocations.filter(a => a.name.toLowerCase().includes(query))
+    : state.allocations;
+
+  // Update count badge
+  document.getElementById('alloc-count-badge').textContent = state.allocations.length;
+  document.getElementById('panel-footer').textContent =
+    `${state.allocations.length} allocation${state.allocations.length===1?' order':' orders'}  •  dbl-click name to rename`;
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${query?'🔍':'📋'}</div>${query?`No results for "${query}"`:'No orders yet'}</div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(a => {
+    const prodCount = a.products.length;
+    const withVals  = a.products.filter(p => p.price!==''||p.discount!=='').length;
+    const isActive  = a.id === state.activeId;
+    return `<div class="alloc-item${isActive?' active':''}" data-id="${a.id}" onclick="selectAllocFromPanel(${a.id})">
+      <div class="alloc-item-body">
+        <div class="alloc-item-name" id="ain-${a.id}">${xe(a.name)}</div>
+        <div class="alloc-item-meta">${prodCount} product${prodCount===1?'':'s'}${withVals>0?` · ${withVals} with values`:''}</div>
+      </div>
+      <div class="alloc-item-actions">
+        <button class="ai-btn" title="Rename" onclick="startRenameFromPanel(event,${a.id})">✏</button>
+        <button class="ai-btn del" title="Delete Order" onclick="deleteAllocFromPanel(event,${a.id})">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectAllocFromPanel(id) {
+  activateAlloc(id);
+  closeAllocPanel();
+}
+
+function startRenameFromPanel(e, id) {
+  e.stopPropagation();
+  openRenameModal(id);
+}
+
+function deleteAllocFromPanel(e, id) {
+  e.stopPropagation();
+  const a = state.allocations.find(x => x.id === id);
+  if (!a) return;
+  customConfirm(
+    'Delete Order',
+    `Delete "${a.name}" and all its ${a.products.length} product(s)? This cannot be undone.`,
+    'Delete', 'btn-danger',
+    () => {
+      state.allocations = state.allocations.filter(x => x.id !== id);
+      if (state.allocations.length === 0) {
+        const nid = state.nextAllocId++;
+        state.allocations.push({ id:nid, name:'Order 1', handling:0, discount:0, products:[] });
+        state.activeId = nid;
+      } else if (state.activeId === id) {
+        state.activeId = state.allocations[0].id;
+      }
+      save();
+      renderAllocList();
+      activateAlloc(state.activeId);
+      showToast(`Deleted "${a.name}"`, 'info');
+    }
+  );
+}
+
+/* ════════════════════════════════════════════════════════
+   ALLOCATION MANAGEMENT
+════════════════════════════════════════════════════════ */
+function activeAlloc() { return state.allocations.find(a => a.id === state.activeId) || null; }
+
+function createAllocation(name) {
+  const id = state.nextAllocId++;
+  state.allocations.push({ id, name, handling:0, discount:0, products:[] });
+  state.activeId = id;
+  save(); renderAllocList(); activateAlloc(id);
+}
+
+function activateAlloc(id) {
+  state.activeId = id;
+  const a = activeAlloc(); if (!a) return;
+  document.getElementById('main-ttl').textContent = a.name;
+  document.getElementById('topbar-alloc-name').textContent = a.name;
+  document.getElementById('topbar-alloc-hint').textContent = `${a.products.length} product${a.products.length===1?'':'s'}`;
+  document.getElementById('g-handling').value = a.handling ?? 0;
+  document.getElementById('g-discount').value = a.discount ?? 0;
+  renderAllocList();
+  renderProductTable();
+  calc();
+}
+
+/* ── Delete Allocation (from header button) ── */
+function deleteAllocationPrompt() {
+  const a = activeAlloc(); if (!a) return;
+  customConfirm(
+    'Delete Order',
+    `Delete "${a.name}" and all its ${a.products.length} product(s)? This cannot be undone.`,
+    'Delete', 'btn-danger',
+    () => {
+      const name = a.name;
+      state.allocations = state.allocations.filter(x => x.id !== state.activeId);
+      if (state.allocations.length === 0) {
+        const nid = state.nextAllocId++;
+        state.allocations.push({ id:nid, name:'Order 1', handling:0, discount:0, products:[] });
+        state.activeId = nid;
+      } else {
+        state.activeId = state.allocations[0].id;
+      }
+      save(); renderAllocList(); activateAlloc(state.activeId);
+      showToast(`Deleted "${name}"`, 'info');
+    }
+  );
+}
+
+/* ── Clear All Products (from header button) ── */
+function clearProductsPrompt() {
+  const a = activeAlloc(); if (!a) return;
+  if (a.products.length === 0) { showToast('No products to clear', 'info'); return; }
+  customConfirm(
+    'Clear All Products',
+    `Remove all ${a.products.length} product(s) from "${a.name}"? This cannot be undone.`,
+    'Clear All', 'btn-danger',
+    () => {
+      a.products = [];
+      save(); renderProductTable(); calc();
+      showToast('All products cleared', 'info');
+    }
+  );
+}
+
+/* ── Rename via modal ── */
+function openRenameModal(id) {
+  const a = state.allocations.find(x => x.id === id);
+  if (!a) return;
+  _modalAllocMode = 'rename';
+  _modalAllocId   = id;
+  document.getElementById('modal-alloc-title').textContent   = 'Rename Order';
+  document.getElementById('modal-alloc-body').textContent    = `Enter a new name for "${a.name}"`;
+  document.getElementById('modal-alloc-inp').value           = a.name;
+  document.getElementById('modal-alloc-confirm').textContent = 'Rename';
+  clearModalErr('modal-alloc-err');
+  document.getElementById('modal-alloc').classList.add('on');
+  setTimeout(() => { const i=document.getElementById('modal-alloc-inp'); i.focus(); i.select(); }, 50);
+}
+
+/* ── New allocation modal ── */
+function newAllocationPrompt() {
+  _modalAllocMode = 'new';
+  _modalAllocId   = null;
+  document.getElementById('modal-alloc-title').textContent   = 'New Order';
+  document.getElementById('modal-alloc-body').textContent    = 'Give this order a name (e.g. Bigbasket, JioMart)';
+  document.getElementById('modal-alloc-inp').value           = '';
+  document.getElementById('modal-alloc-confirm').textContent = 'Create';
+  clearModalErr('modal-alloc-err');
+  document.getElementById('modal-alloc').classList.add('on');
+  setTimeout(() => document.getElementById('modal-alloc-inp').focus(), 50);
+}
+
+function confirmAllocModal() {
+  const raw     = document.getElementById('modal-alloc-inp').value.trim();
+  const errEl   = document.getElementById('modal-alloc-err');
+
+  if (_modalAllocMode === 'new') {
+    const name = raw || `Order ${state.nextAllocId}`;
+    const dup  = state.allocations.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (dup) {
+      errEl.textContent = `"${name}" already exists — use a different name`;
+      errEl.style.display = 'block'; return;
+    }
+    closeModal('modal-alloc');
+    createAllocation(name);
+  } else {
+    // rename
+    if (!raw) { errEl.textContent='Name cannot be empty'; errEl.style.display='block'; return; }
+    const a   = state.allocations.find(x => x.id === _modalAllocId);
+    if (!a) { closeModal('modal-alloc'); return; }
+    const dup = state.allocations.find(x => x.id !== _modalAllocId && x.name.toLowerCase() === raw.toLowerCase());
+    if (dup) {
+      errEl.textContent = `"${raw}" already exists — use a different name`;
+      errEl.style.display = 'block'; return;
+    }
+    const old = a.name;
+    a.name = raw;
+    save();
+    if (a.id === state.activeId) {
+      document.getElementById('main-ttl').textContent = a.name;
+      document.getElementById('topbar-alloc-name').textContent = a.name;
+    }
+    renderAllocList();
+    closeModal('modal-alloc');
+    showToast(`Renamed "${old}" → "${a.name}"`, 'success');
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   PRODUCT MANAGEMENT
+════════════════════════════════════════════════════════ */
+function addProduct() {
+  const a = activeAlloc(); if (!a) return;
+  a.products.push({ id:state.nextProdId++, name:'', price:'', discount:'' });
+  save(); renderProductTable(); calc();
+}
+function removeProduct(pid) {
+  const a = activeAlloc(); if (!a) return;
+  a.products = a.products.filter(p => p.id !== pid);
+  save(); renderProductTable(); calc();
+}
+function updateField(pid, field, val) {
+  const a = activeAlloc(); if (!a) return;
+  const p = a.products.find(x => x.id === pid);
+  if (p) p[field] = val;
+  save(); refreshEffCol(); calc();
+}
+function onGlobalChange() {
+  const a = activeAlloc(); if (!a) return;
+  a.handling = parseFloat(document.getElementById('g-handling').value) || 0;
+  a.discount  = parseFloat(document.getElementById('g-discount').value) || 0;
+  save(); calc();
+}
+
+/* ════════════════════════════════════════════════════════
+   RENDER PRODUCT TABLE
+════════════════════════════════════════════════════════ */
+function eff(p) {
+  if (p.price==='' && p.discount==='') return null;
+  return (parseFloat(p.price)||0) - (parseFloat(p.discount)||0);
+}
+
+function renderProductTable() {
+  const a  = activeAlloc();
+  const ps = a ? a.products : [];
+  document.getElementById('cnt').textContent     = ps.length;
+  document.getElementById('s-count').textContent = ps.length;
+  document.getElementById('topbar-alloc-hint').textContent = a ? `${ps.length} product${ps.length===1?'':'s'}` : '';
+
+  if (ps.length === 0) {
+    document.getElementById('ptbl-body').innerHTML = `<tr><td colspan="7"><div class="empty"><div>📦</div>No products yet — click "+ Add Product" to begin</div></td></tr>`;
+    document.getElementById('ptbl-foot').innerHTML = '';
+    document.getElementById('ptbl-footer-bar').innerHTML = '';
+    return;
+  }
+
+  document.getElementById('ptbl-body').innerHTML = ps.map((p,i) => {
+    const e = eff(p);
+    const neg = e !== null && e < 0;
+    return `<tr data-id="${p.id}">
+      <td class="idx">${i+1}</td>
+      <td><input class="name-inp" type="text" placeholder="Product ${i+1}" value="${xe(p.name)}"
+        oninput="updateField(${p.id},'name',this.value)"></td>
+      <td><div class="cinp-wrap"><span class="cs">₹</span>
+        <input class="cinp" type="number" min="0" step="0.01" placeholder="0.00" value="${p.price}"
+          oninput="updateField(${p.id},'price',this.value)">
+      </div></td>
+      <td><div class="cinp-wrap"><span class="cs">₹</span>
+        <input class="cinp${neg?' err':''}" type="number" min="0" step="0.01" placeholder="0.00" value="${p.discount}"
+          oninput="updateField(${p.id},'discount',this.value)">
+      </div></td>
+      <td class="eff-cell${neg?' neg':''}" id="ec-${p.id}">${e!==null?mN(e):'—'}</td>
+      <td class="fp-cell" id="fp-${p.id}">—</td>
+      <td class="del"><button class="del-btn" onclick="removeProduct(${p.id})">×</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function refreshEffCol() {
+  const a = activeAlloc(); if (!a) return;
+  a.products.forEach(p => {
+    const e = eff(p);
+    const cell = document.getElementById(`ec-${p.id}`);
+    if (cell) { cell.textContent = e!==null?mN(e):'—'; cell.className = `eff-cell${e!==null&&e<0?' neg':''}`; }
+    const row = document.querySelector(`tr[data-id="${p.id}"]`);
+    if (row) { const di=row.querySelectorAll('.cinp')[1]; if(di) di.classList.toggle('err',e!==null&&e<0); }
+    const fc = document.getElementById(`fp-${p.id}`);
+    if (fc) { fc.textContent='—'; fc.className='fp-cell'; }
+  });
+}
+
+/* ════════════════════════════════════════════════════════
+   CALCULATION
+════════════════════════════════════════════════════════ */
+function calc() {
+  const a  = activeAlloc();
+  const g  = { h: a?(a.handling??0):0, d: a?(a.discount??0):0 };
+  const vs = a ? a.products.filter(p=>p.price!==''||p.discount!=='') : [];
+  const vb = document.getElementById('val-box');
+
+  document.getElementById('s-hdl').textContent = m(g.h);
+  document.getElementById('s-gd').textContent  = g.d>0?`−${m(g.d)}`:m(0);
+
+  if (vs.length === 0) {
+    document.getElementById('s-sub').textContent='₹0.00';
+    document.getElementById('s-tot').textContent='₹0.00';
+    document.getElementById('ptbl-foot').innerHTML='';
+    document.getElementById('ptbl-footer-bar').innerHTML='';
+    vb.classList.remove('on'); return;
+  }
+
+  const rows = vs.map(p => ({...p, pr:parseFloat(p.price)||0, disc:parseFloat(p.discount)||0, eff:eff(p)}));
+  const X     = rows.reduce((s,r)=>s+r.eff,0);
+  const total = X + g.h - g.d;
+
+  document.getElementById('s-sub').textContent = m(X);
+  document.getElementById('s-tot').textContent = m(Math.max(total,0));
+
+  const errs=[];
+  rows.forEach((r,i)=>{ if(r.disc>r.pr) errs.push(`#${i+1} ${r.name||'Product'}: discount exceeds price`); });
+  if(g.d>X+g.h) errs.push('Global discount exceeds subtotal + charges');
+  if(total<0)   errs.push(`Final total is negative (${m(total)}) — reduce discounts`);
+  if(X<=0)      errs.push('Effective subtotal is zero — cannot distribute');
+  if(errs.length){ vb.innerHTML='&thinsp;'+errs.join(' &bull; '); vb.classList.add('on'); }
+  else vb.classList.remove('on');
+
+  if (X<=0||total<=0) {
+    document.getElementById('ptbl-foot').innerHTML='';
+    document.getElementById('ptbl-footer-bar').innerHTML='';
+    return;
+  }
+
+  const mult=total/X, n=rows.length;
+  const fps = rows.map((r,i)=>{
+    if(i<n-1) return parseFloat((r.eff*mult).toFixed(2));
+    const ss=rows.slice(0,n-1).reduce((s,_,j)=>s+parseFloat((rows[j].eff*mult).toFixed(2)),0);
+    return parseFloat((total-ss).toFixed(2));
+  });
+
+  rows.forEach((r,i)=>{
+    const fp=fps[i];
+    const cell=document.getElementById(`fp-${r.id}`);
+    if(cell){ cell.textContent=m(fp); cell.className=`fp-cell${fp<0?' neg':' fin'}`; }
+    const row=document.querySelector(`tr[data-id="${r.id}"]`);
+    if(row) row.classList.toggle('anchor-row', i===n-1&&n>1);
+  });
+
+  const totPr  =rows.reduce((s,r)=>s+r.pr,0);
+  const totDisc=rows.reduce((s,r)=>s+r.disc,0);
+  const totFp  =fps.reduce((s,b)=>s+b,0);
+
+  document.getElementById('ptbl-foot').innerHTML=`<tr>
+    <td></td><td>TOTALS</td>
+    <td>${m(totPr)}</td>
+    <td class="${totDisc>0?'neg':'dim'}">${totDisc>0?`−${mN(totDisc)}`:m(0)}</td>
+    <td>${m(X)}</td>
+    <td class="fin">${m(totFp)}</td>
+    <td></td>
+  </tr>`;
+  document.getElementById('ptbl-footer-bar').textContent=
+    `Multiplier: ${mult.toFixed(8)}  •  Σ final = ${m(totFp)}  •  Last product absorbs rounding delta`;
+}
+
+/* ════════════════════════════════════════════════════════
+   EXPORT EXCEL
+════════════════════════════════════════════════════════ */
+function exportExcel() {
+  const a=activeAlloc(); if(!a) return;
+  if(typeof XLSX==='undefined'){showToast('Excel library not loaded','error');return;}
+  const g={h:a.handling??0,d:a.discount??0};
+  const vs=a.products.filter(p=>p.price!==''||p.discount!=='');
+  if(vs.length===0){showToast('No products with values to export','error');return;}
+  const rows=vs.map(p=>({...p,pr:parseFloat(p.price)||0,disc:parseFloat(p.discount)||0,eff:eff(p)}));
+  const X=rows.reduce((s,r)=>s+r.eff,0);
+  const total=X+g.h-g.d;
+  const mult=X>0&&total>0?total/X:0;
+  const n=rows.length;
+  const fps=X>0&&total>0?rows.map((r,i)=>{
+    if(i<n-1) return parseFloat((r.eff*mult).toFixed(2));
+    const ss=rows.slice(0,n-1).reduce((s,_,j)=>s+parseFloat((rows[j].eff*mult).toFixed(2)),0);
+    return parseFloat((total-ss).toFixed(2));
+  }):rows.map(()=>0);
+
+  const wb=XLSX.utils.book_new();
+  const prodData=[
+    [`Final Price — ${a.name}`],
+    [`Generated: ${new Date().toLocaleString('en-IN')}`],[],
+    ['#','Product Name','Base Price (₹)','Product Discount (₹)','Effective Price (₹)','Final Price (₹)','Note'],
+    ...rows.map((r,i)=>[i+1,r.name||`Product ${i+1}`,r.pr,r.disc||0,r.eff,fps[i],(i===n-1&&n>1)?'Rounding anchor':'']),
+    [],
+    ['','TOTALS',rows.reduce((s,r)=>s+r.pr,0),rows.reduce((s,r)=>s+r.disc,0),X,fps.reduce((s,b)=>s+b,0),'']
+  ];
+  const ws1=XLSX.utils.aoa_to_sheet(prodData);
+  ws1['!cols']=[{wch:5},{wch:28},{wch:18},{wch:22},{wch:20},{wch:18},{wch:20}];
+  XLSX.utils.book_append_sheet(wb,ws1,'Products');
+
+  const summaryData=[
+    [`Summary — ${a.name}`],
+    [`Generated: ${new Date().toLocaleString('en-IN')}`],[],
+    ['Parameter','Value (₹)'],
+    ['Total Products',a.products.length],
+    ['Products with Values',vs.length],
+    ['Effective Subtotal',X],
+    ['Global Charges (+)',g.h],
+    ['Global Discount (−)',g.d],
+    ['Final Payable',Math.max(total,0)],[],
+    ['Distribution Multiplier',mult],
+    ['Rounding Method','Last product absorbs delta']
+  ];
+  const ws2=XLSX.utils.aoa_to_sheet(summaryData);
+  ws2['!cols']=[{wch:30},{wch:20}];
+  XLSX.utils.book_append_sheet(wb,ws2,'Summary');
+  XLSX.writeFile(wb,`${a.name.replace(/[^a-z0-9]/gi,'_')}_order.xlsx`);
+  showToast(`Exported "${a.name}" to Excel`,'success');
+}
+
+/* ════════════════════════════════════════════════════════
+   EXPORT / IMPORT JSON
+════════════════════════════════════════════════════════ */
+function exportJSON() {
+  const a=activeAlloc(); if(!a) return;
+  const payload={version:1,exportedAt:new Date().toISOString(),allocation:{name:a.name,handling:a.handling,discount:a.discount,products:a.products.map(p=>({name:p.name,price:p.price,discount:p.discount}))}};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url; link.download=`${a.name.replace(/[^a-z0-9]/gi,'_')}_order.json`; link.click();
+  URL.revokeObjectURL(url);
+  showToast(`Exported "${a.name}" as JSON`,'success');
+}
+function triggerImportJSON() { const i=document.getElementById('json-file-inp'); i.value=''; i.click(); }
+function handleImportJSON(event) {
+  const file=event.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=(e)=>{
+    try {
+      const parsed=JSON.parse(e.target.result);
+      const src=parsed.allocation||parsed;
+      if(!src.name&&!src.products) throw new Error('Invalid format');
+      let name=(src.name||'Imported').trim();
+      let candidate=name,suffix=2;
+      while(state.allocations.find(x=>x.name.toLowerCase()===candidate.toLowerCase())) candidate=`${name} (${suffix++})`;
+      name=candidate;
+      const products=(src.products||[]).map(p=>({id:state.nextProdId++,name:String(p.name||''),price:p.price!==undefined&&p.price!==null?String(p.price):'',discount:p.discount!==undefined&&p.discount!==null?String(p.discount):''}));
+      const id=state.nextAllocId++;
+      state.allocations.push({id,name,handling:parseFloat(src.handling)||0,discount:parseFloat(src.discount)||0,products});
+      state.activeId=id;
+      save(); renderAllocList(); activateAlloc(id);
+      showToast(`Imported "${name}" (${products.length} products)`,'success');
+    } catch(err) { showToast('Import failed — invalid JSON format','error'); }
+  };
+  reader.readAsText(file);
+}
+
+/* ════════════════════════════════════════════════════════
+   HELPERS
+════════════════════════════════════════════════════════ */
+function m(n) {
+  const abs=Math.abs(n);
+  const f='₹'+abs.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  return n<0?'−'+f:f;
+}
+function mN(n){ return n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function xe(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+/* ════════════════════════════════════════════════════════
+   BOOT
+════════════════════════════════════════════════════════ */
+(function boot() {
+  load();
+  applyTheme();
+
+  if (state.allocations.length === 0) {
+    const bb={id:state.nextAllocId++,name:'Bigbasket',handling:250,discount:500,products:[
+      {id:state.nextProdId++,name:'Toor Dal 1kg',price:'120',discount:'10'},
+      {id:state.nextProdId++,name:'Basmati Rice 5kg',price:'580',discount:'50'},
+      {id:state.nextProdId++,name:'Sunflower Oil 1L',price:'145',discount:''},
+      {id:state.nextProdId++,name:'Amul Butter 500g',price:'280',discount:'20'},
+      {id:state.nextProdId++,name:'Eggs (30 pack)',price:'230',discount:''},
+    ]};
+    const jm={id:state.nextAllocId++,name:'JioMart',handling:99,discount:200,products:[
+      {id:state.nextProdId++,name:'Surf Excel 2kg',price:'320',discount:'30'},
+      {id:state.nextProdId++,name:'Colgate 300g',price:'89',discount:''},
+      {id:state.nextProdId++,name:'Dettol 500ml',price:'175',discount:'15'},
+    ]};
+    state.allocations=[bb,jm];
+    state.activeId=bb.id;
+    save(true);
+  }
+
+  if (!state.allocations.find(a=>a.id===state.activeId)) {
+    state.activeId=state.allocations[0]?.id??null;
+  }
+
+  renderAllocList();
+  if (state.activeId) activateAlloc(state.activeId);
+  setAutosaveStatus('saved');
+})();
+</script>
+
+<!-- ── PAGE FOOTER ── -->
+<footer style="background:var(--surface);border-top:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--text-muted);font-family:var(--sans);">
+  <span>🏷️ <strong style="color:var(--text);">Final Price</strong> — Calculate the real final price of each product across your orders on any shopping site</span>
+  <button onclick="document.getElementById('help-modal').style.display='flex'" style="background:var(--accent-light);color:var(--accent);border:none;border-radius:6px;padding:4px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);white-space:nowrap;">? How it works</button>
+</footer>
+
+<!-- ── HELP MODAL ── -->
+<div id="help-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2000;align-items:center;justify-content:center;" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:var(--surface);border-radius:14px;padding:28px 28px 24px;max-width:520px;width:92%;max-height:82vh;overflow-y:auto;box-shadow:var(--shadow-lg);position:relative;">
+    <button onclick="document.getElementById('help-modal').style.display='none'" style="position:absolute;top:14px;right:16px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-muted);line-height:1;">✕</button>
+    <h2 style="font-size:17px;font-weight:800;margin-bottom:18px;color:var(--text);">🏷️ How Final Price Works</h2>
+    <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;color:var(--text-mid);line-height:1.65;">
+      <div><strong style="color:var(--text);">📦 Orders</strong><br>Each order represents a shopping session on a site (e.g. Bigbasket, JioMart, Zepto). Create multiple orders to compare and track prices across sites.</div>
+      <div><strong style="color:var(--text);">➕ Add Products</strong><br>Add each product with its base price and an optional product-level discount. The app instantly shows the effective price after the discount is applied.</div>
+      <div><strong style="color:var(--text);">⚖️ Proportional Charge Distribution</strong><br>Global handling charges and order-level discounts are automatically split across all products proportional to their effective price — giving you the true final price per item.</div>
+      <div><strong style="color:var(--text);">📊 Export to Excel</strong><br>Download a full Excel report with all products, base prices, discounts, charges, and final prices — ready to archive or share.</div>
+      <div><strong style="color:var(--text);">⬇️ / ⬆️ JSON Export &amp; Import</strong><br>Save any order as a JSON file and re-import it later. Useful for backups or moving orders between devices.</div>
+      <div><strong style="color:var(--text);">✏️ Rename &amp; Delete</strong><br>Double-click any order name in the left panel to rename it. Use the 🗑 icon to delete an order.</div>
+      <div><strong style="color:var(--text);">🌙 Dark Mode</strong><br>Toggle between light and dark mode using the moon/sun icon in the top bar.</div>
+      <div><strong style="color:var(--text);">💾 Auto-Save</strong><br>All your orders and products are automatically saved in your browser — no account or login needed.</div>
+    </div>
+    <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--border);font-size:11px;color:var(--text-dim);text-align:center;">Final Price — built for smart shoppers 🛒</div>
+  </div>
+</div>
+</body>
+</html>
